@@ -58,9 +58,9 @@ function LeadsPage() {
   });
 
   const { data: leads = [] } = useQuery({
-    queryKey: ["leads"],
+    queryKey: ["leads", "with-won"],
     queryFn: async () => {
-      const { data, error } = await fetchAll((f, t) => supabase.from("leads").select("*").is("converted_at", null).order("updated_at", { ascending: false }).range(f, t));
+      const { data, error } = await fetchAll((f, t) => supabase.from("leads").select("*").order("updated_at", { ascending: false }).range(f, t));
       if (error) throw error;
       return data as Lead[];
     },
@@ -69,9 +69,13 @@ function LeadsPage() {
   // Administrador: leads na ordem de entrada no sistema, do mais antigo para o mais recente.
   const ordered = useMemo(() => (isAdmin ? [...leads].sort(byOldestFirst) : leads), [leads, isAdmin]);
 
+  const wonKeys = columns.filter((c) => c.is_won).map((c) => c.key);
   const lostKeys = columns.filter((c) => c.is_lost).map((c) => c.key);
   const filtered = ordered.filter((l) => {
     if (lostKeys.includes(l.status)) return false;
+    // Ganhos (e convertidos em cliente) só aparecem quando o filtro "Fechado (ganho)" é escolhido.
+    const isWon = wonKeys.includes(l.status) || !!(l as Lead & { converted_at?: string | null }).converted_at;
+    if (isWon && !wonKeys.includes(statusFilter)) return false;
     const term = search.trim().toLowerCase();
     const matchesTerm =
       !term ||
