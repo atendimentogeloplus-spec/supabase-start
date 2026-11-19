@@ -162,6 +162,13 @@
       "when": 1794836560393,
       "tag": "0022_revert_won_lead",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795098694505,
+      "tag": "0023_undo_stock_exit",
+      "breakpoints": true
     }
   ]
 }

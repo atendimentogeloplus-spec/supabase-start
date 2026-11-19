@@ -105,7 +105,7 @@ function EstoquePage() {
           {(!isRep || role === "rep_level2") && <TabsTrigger value="saldos">Saídas</TabsTrigger>}
           <TabsTrigger value="gestao">Gestão do estoque</TabsTrigger>
           {!isStockist && <TabsTrigger value="clientes">Previsão por cliente</TabsTrigger>}
-          {!isRep && <TabsTrigger value="movs">Movimentações</TabsTrigger>}
+          {(!isRep || role === "rep_level2") && <TabsTrigger value="movs">Movimentações</TabsTrigger>}
           <TabsTrigger value="produtos">Produtos</TabsTrigger>
         </TabsList>
         {showPanel && <TabsContent value="painel"><StockDashboard {...d} /></TabsContent>}
@@ -113,7 +113,7 @@ function EstoquePage() {
         {(!isRep || role === "rep_level2") && <TabsContent value="saldos"><Balances {...d} /></TabsContent>}
         <TabsContent value="gestao"><StockManagement {...d} /></TabsContent>
         {!isStockist && <TabsContent value="clientes"><ClientForecasts {...d} /></TabsContent>}
-        {!isRep && <TabsContent value="movs"><MovementList {...d} /></TabsContent>}
+        {(!isRep || role === "rep_level2") && <TabsContent value="movs"><MovementList {...d} /></TabsContent>}
         <TabsContent value="produtos"><Products products={d.products} /></TabsContent>
       </Tabs>
     </div>
@@ -670,17 +670,33 @@ function ClientForecasts({ products, clients, movements, forecasts }: Data) {
 
 /* ---------------- Movimentações ---------------- */
 function MovementList({ products, clients, movements }: Data) {
+  const qc = useQueryClient();
+  const { isAdmin } = useAuth();
   const pname = (id: string) => products.find((p) => p.id === id)?.name ?? "—";
   const cname = (id: string | null) => clients.find((c) => c.id === id)?.name ?? "—";
   const [mod, setMod] = useState<"lisos" | "guarda">("lisos");
   const list = movements.filter((m) => m.modality === mod);
+  const undo = async (m: Movement) => {
+    if (!confirm("Desfazer esta saída? A quantidade volta para o estoque.")) return;
+    const { error } = await supabase.rpc("undo_stock_exit", { _movement_id: m.id });
+    if (error) return toast.error(error.message);
+    toast.success("Saída desfeita.");
+    void qc.invalidateQueries({ queryKey: ["stock_movements"] });
+  };
+  const action = (m: Movement) => {
+    const r = m as Movement & { reversed_at?: string | null; order_id?: string | null };
+    if (m.kind !== "saida" || r.order_id) return "";
+    if (r.reversed_at) return <span className="text-xs text-muted-foreground">Desfeita</span>;
+    if (!isAdmin && Date.now() - new Date(m.created_at).getTime() > 48 * 3600 * 1000) return "";
+    return <Button size="sm" variant="outline" onClick={() => void undo(m)}>Desfazer saída</Button>;
+  };
   const base = (m: Movement) => [new Date(m.created_at).toLocaleString("pt-BR"), m.kind === "entrada" ? "Entrada" : "Saída", pname(m.product_id), fmtNum(m.quantity)];
   return (
     <div className="space-y-3">
       <ModPicker value={mod} onChange={setMod} />
       {mod === "guarda"
-        ? <Table head={["Data", "Tipo", "Produto", "Qtd", "Cliente", "Obs."]} rows={list.map((m) => [...base(m), cname(m.client_id), m.note ?? ""])} />
-        : <Table head={["Data", "Tipo", "Produto", "Qtd", "Obs."]} rows={list.map((m) => [...base(m), m.note ?? ""])} />}
+        ? <Table head={["Data", "Tipo", "Produto", "Qtd", "Cliente", "Obs.", ""]} rows={list.map((m) => [...base(m), cname(m.client_id), m.note ?? "", action(m)])} />
+        : <Table head={["Data", "Tipo", "Produto", "Qtd", "Obs.", ""]} rows={list.map((m) => [...base(m), m.note ?? "", action(m)])} />}
     </div>
   );
 }
@@ -698,7 +714,7 @@ function ModPicker({ value, onChange }: { value: "lisos" | "guarda"; onChange: (
   );
 }
 
-function Table({ head, rows: all0, limit }: { head: string[]; rows: string[][]; limit?: number }) {
+function Table({ head, rows: all0, limit }: { head: string[]; rows: React.ReactNode[][]; limit?: number }) {
   const [open, setOpen] = useState(false);
   const cut = !!limit && !open && all0.length > limit;
   const all = cut ? all0.slice(0, limit) : all0;

@@ -702,6 +702,7 @@ export type Database = {
           order_id: string | null
           product_id: string
           quantity: number
+          reversed_at: string | null
         }
         Insert: {
           client_id?: string | null
@@ -714,6 +715,7 @@ export type Database = {
           order_id?: string | null
           product_id: string
           quantity: number
+          reversed_at?: string | null
         }
         Update: {
           client_id?: string | null
@@ -726,6 +728,7 @@ export type Database = {
           order_id?: string | null
           product_id?: string
           quantity?: number
+          reversed_at?: string | null
         }
         Relationships: [
           {
@@ -880,6 +883,7 @@ export type Database = {
         Returns: undefined
       }
       undo_order_stock: { Args: { _order_id: string }; Returns: undefined }
+      undo_stock_exit: { Args: { _movement_id: string }; Returns: undefined }
     }
     Enums: {
       app_role:
