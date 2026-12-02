@@ -51,20 +51,33 @@ export function phoneGeography(phone: string | null | undefined): { ddd: string;
   return state ? { ddd, state } : null;
 }
 
-export function leadGeographyDistribution(leads: readonly { phone: string | null }[]) {
-  const groups = new Map<string, { ddd: string | null; state: string | null; count: number; percentage: number }>();
+export type DddCount = { ddd: string; count: number; percentage: number };
+export type StateCount = { state: string | null; count: number; percentage: number; ddds: DddCount[] };
+
+/** Groups leads by state (unknown last); each state lists its DDDs, most frequent first. */
+export function leadGeographyDistribution(leads: readonly { phone: string | null }[]): StateCount[] {
+  const total = leads.length;
+  const pct = (n: number) => (total ? (n / total) * 100 : 0);
+  const states = new Map<string, { state: string | null; count: number; ddds: Map<string, number> }>();
   for (const lead of leads) {
-    const geography = phoneGeography(lead.phone);
-    const key = geography?.ddd ?? "unknown";
-    const group = groups.get(key) ?? { ddd: geography?.ddd ?? null, state: geography?.state ?? null, count: 0, percentage: 0 };
+    const g = phoneGeography(lead.phone);
+    const key = g?.state ?? "unknown";
+    const group = states.get(key) ?? { state: g?.state ?? null, count: 0, ddds: new Map() };
     group.count += 1;
-    groups.set(key, group);
+    if (g) group.ddds.set(g.ddd, (group.ddds.get(g.ddd) ?? 0) + 1);
+    states.set(key, group);
   }
-  return [...groups.values()]
-    .map((group) => ({ ...group, percentage: leads.length ? group.count / leads.length * 100 : 0 }))
+  return [...states.values()]
+    .map((s) => ({
+      state: s.state,
+      count: s.count,
+      percentage: pct(s.count),
+      ddds: [...s.ddds].map(([ddd, count]) => ({ ddd, count, percentage: pct(count) }))
+        .sort((a, b) => b.count - a.count || a.ddd.localeCompare(b.ddd)),
+    }))
     .sort((a, b) => {
-      if (a.ddd === null) return 1;
-      if (b.ddd === null) return -1;
-      return b.count - a.count || a.ddd.localeCompare(b.ddd);
+      if (a.state === null) return 1;
+      if (b.state === null) return -1;
+      return b.count - a.count || a.state.localeCompare(b.state);
     });
 }

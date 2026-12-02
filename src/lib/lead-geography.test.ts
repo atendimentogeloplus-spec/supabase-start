@@ -27,15 +27,17 @@ test("Missing, local-only, foreign and unrecognized phones are not assigned a st
   }
 });
 
-test("Each lead counts once, percentages use all leads and most frequent DDD comes first", () => {
+test("Leads are grouped by state with DDD breakdown; percentages use all leads", () => {
   const result = leadGeographyDistribution([
     { phone: "11 99999-1234" }, { phone: "31 99999-1234" },
-    { phone: "031 3333-1234" }, { phone: null },
+    { phone: "038 3333-1234" }, { phone: "035 3333-1234" }, { phone: null },
   ]);
   assert.deepEqual(result, [
-    { ddd: "31", state: "Minas Gerais", count: 2, percentage: 50 },
-    { ddd: "11", state: "São Paulo", count: 1, percentage: 25 },
-    { ddd: null, state: null, count: 1, percentage: 25 },
+    { state: "Minas Gerais", count: 3, percentage: 60, ddds: [
+      { ddd: "31", count: 1, percentage: 20 }, { ddd: "35", count: 1, percentage: 20 }, { ddd: "38", count: 1, percentage: 20 },
+    ] },
+    { state: "São Paulo", count: 1, percentage: 20, ddds: [{ ddd: "11", count: 1, percentage: 20 }] },
+    { state: null, count: 1, percentage: 20, ddds: [] },
   ]);
   assert.deepEqual(leadGeographyDistribution([]), []);
 });
