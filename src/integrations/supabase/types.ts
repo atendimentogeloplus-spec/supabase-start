@@ -25,6 +25,7 @@ export type Database = {
           table_name: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -54,6 +55,7 @@ export type Database = {
           mode: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           manual_date?: string | null
@@ -92,6 +94,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           city?: string | null
@@ -148,6 +151,7 @@ export type Database = {
           type: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -193,6 +197,7 @@ export type Database = {
           position: number
           requires_loss: boolean
         }
+        ComputedFields: never
         Insert: {
           color?: string
           id?: string
@@ -226,6 +231,7 @@ export type Database = {
           lead_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -283,6 +289,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string | null
           client_id?: string | null
@@ -380,6 +387,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -431,6 +439,7 @@ export type Database = {
           unit: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -463,6 +472,7 @@ export type Database = {
           status: Database["public"]["Enums"]["user_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -495,6 +505,7 @@ export type Database = {
           product_id: string
           quantity: number
         }
+        ComputedFields: never
         Insert: {
           delivered_qty?: number
           id?: string
@@ -544,6 +555,7 @@ export type Database = {
           supplier: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           created_at?: string
@@ -597,6 +609,7 @@ export type Database = {
           p256dh: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -620,6 +633,7 @@ export type Database = {
           key: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           value: string
@@ -636,6 +650,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           id?: string
@@ -657,6 +672,7 @@ export type Database = {
           modality: string
           product_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           created_at?: string
@@ -704,6 +720,7 @@ export type Database = {
           quantity: number
           reversed_at: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           created_at?: string
@@ -760,6 +777,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -774,7 +792,7 @@ export type Database = {
       }
       trash: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           deleted_at: string
           deleted_by: string | null
           id: string
@@ -782,8 +800,9 @@ export type Database = {
           record_id: string
           table_name: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           deleted_at?: string
           deleted_by?: string | null
           id?: string
@@ -792,7 +811,7 @@ export type Database = {
           table_name: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           deleted_at?: string
           deleted_by?: string | null
           id?: string
@@ -808,6 +827,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
@@ -825,8 +845,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      can_edit_stock: { Args: never; Returns: boolean }
-      can_view_stock: { Args: never; Returns: boolean }
+      can_edit_stock: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_view_stock: { Args: Record<PropertyKey, never>; Returns: boolean }
       confirm_order_stock: {
         Args: { _client_id: string; _modality: string; _order_id: string }
         Returns: undefined
@@ -838,12 +858,18 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_active_user: { Args: never; Returns: boolean }
-      is_admin: { Args: never; Returns: boolean }
+      is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_protected_user: { Args: { _uid: string }; Returns: boolean }
-      is_stockist: { Args: never; Returns: boolean }
-      notify_replenishment: { Args: never; Returns: number }
-      notify_stalled_leads: { Args: never; Returns: number }
+      is_stockist: { Args: Record<PropertyKey, never>; Returns: boolean }
+      notify_replenishment: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      notify_stalled_leads: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       receive_order_stock: {
         Args: {
           _client_id: string
@@ -864,7 +890,7 @@ export type Database = {
         Returns: undefined
       }
       replenishment_forecasts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           client_id: string
           daily_rate: number
