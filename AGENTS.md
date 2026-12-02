@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Avoid CommonJS packages that require Node built-ins (e.g. jszip); they inject createRequire into the Worker runtime and crash every published page. Use ESM alternatives like fflate.
+- Keep DDD parsing and lead-distribution calculations in the browser-safe lead-geography module, separate from rendering, so phone normalization and percentages can be tested without accessing private accounts.

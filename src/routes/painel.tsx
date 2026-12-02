@@ -7,14 +7,15 @@ import { useAuth } from "@/hooks/useAuth";
 import { useLeadTrackBase } from "@/lib/leadtrack-data";
 import { daysSince, formatCurrency, type Lead } from "@/lib/leadtrack";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LeadGeography } from "@/components/LeadGeography";
 
 export const Route = createFileRoute("/painel")({
   head: () => ({
     meta: [
       { title: "Painel de desempenho | LeadTrack" },
-      { name: "description", content: "Indicadores do funil: leads por etapa, conversão, valor em negociação e leads parados." },
+      { name: "description", content: "Indicadores do funil: leads por etapa, DDD e estado, conversão, valor em negociação e leads parados." },
       { property: "og:title", content: "Painel de desempenho | LeadTrack" },
-      { property: "og:description", content: "Indicadores do funil: leads por etapa, conversão, valor em negociação e leads parados." },
+      { property: "og:description", content: "Indicadores do funil: leads por etapa, DDD e estado, conversão, valor em negociação e leads parados." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -184,6 +185,7 @@ function PainelPage() {
               ))}
           </CardContent>
         </Card>
+        <LeadGeography leads={leads} />
       </div>
     </div>
   );
