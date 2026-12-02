@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fmtNum } from "@/lib/leadtrack";
+import { fmtNum, fmtQty } from "@/lib/leadtrack";
 
 type Product = { id: string; name: string; unit: string };
 type Client = { id: string; name: string };
@@ -89,6 +89,8 @@ export function StockReportButton({ products, clients, movements, defaultModalit
   const [ref, setRef] = useState(today());
   const [mod, setMod] = useState<"lisos" | "guarda" | "ambos">(defaultModality);
   const [withList, setWithList] = useState(true);
+  const [kind, setKind] = useState<"movimento" | "espelho">("movimento");
+  const punit = (id: string) => products.find((p) => p.id === id)?.unit ?? "";
   const pname = (id: string) => products.find((p) => p.id === id)?.name ?? "—";
   const cname = (id: string | null) => (id ? clients.find((c) => c.id === id)?.name ?? "—" : "—");
 
@@ -98,6 +100,27 @@ export function StockReportButton({ products, clients, movements, defaultModalit
       const { from, to, label } = periodRange(period, ref || today());
       const mods = mod === "ambos" ? ["lisos", "guarda"] : [mod];
       const sections: { title: string; head: string[]; body: string[][] }[] = [];
+      if (kind === "espelho") {
+        for (const m of mods) {
+          const bal = new Map<string, { pid: string; cid: string | null; v: number }>();
+          for (const x of movements.filter((x) => x.modality === m)) {
+            const key = `${m === "guarda" ? x.client_id ?? "" : ""}|${x.product_id}`;
+            const r = bal.get(key) ?? { pid: x.product_id, cid: m === "guarda" ? x.client_id : null, v: 0 };
+            r.v += x.kind === "entrada" ? Number(x.quantity) : -Number(x.quantity);
+            bal.set(key, r);
+          }
+          const body = [...bal.values()].filter((r) => r.v > 0)
+            .sort((a, b) => cname(a.cid).localeCompare(cname(b.cid)) || pname(a.pid).localeCompare(pname(b.pid)))
+            .map((r) => [...(m === "guarda" ? [cname(r.cid)] : []), pname(r.pid), fmtQty(r.v, punit(r.pid))]);
+          const name = m === "lisos" ? "Lisos" : "Guarda";
+          sections.push({ title: `Estoque de ${name} — posição atual`, head: [...(m === "guarda" ? ["Cliente"] : []), "Produto", "Saldo"], body });
+        }
+        const file = `espelho-estoque-${today()}.${fmt}`;
+        if (fmt === "pdf") await makePdf("Espelho do Estoque Atual", `Posição em ${new Date().toLocaleString("pt-BR")}`, sections, file);
+        else makeCsv(sections, file);
+        setOpen(false);
+        return;
+      }
       for (const m of mods) {
         const list = movements.filter((x) => x.modality === m);
         const rows = new Map<string, { pid: string; cid: string | null; ini: number; ent: number; sai: number }>();
@@ -114,7 +137,7 @@ export function StockReportButton({ products, clients, movements, defaultModalit
         const body = [...rows.values()]
           .filter((r) => r.ini || r.ent || r.sai)
           .sort((a, b) => cname(a.cid).localeCompare(cname(b.cid)) || pname(a.pid).localeCompare(pname(b.pid)))
-          .map((r) => [...(m === "guarda" ? [cname(r.cid)] : []), pname(r.pid), fmtNum(r.ini), fmtNum(r.ent), fmtNum(r.sai), fmtNum(r.ini + r.ent - r.sai)]);
+          .map((r) => [...(m === "guarda" ? [cname(r.cid)] : []), pname(r.pid), fmtNum(r.ini), fmtNum(r.ent), fmtNum(r.sai), fmtQty(r.ini + r.ent - r.sai, punit(r.pid))]);
         const tot = [...rows.values()].reduce((s, r) => ({ ini: s.ini + r.ini, ent: s.ent + r.ent, sai: s.sai + r.sai }), { ini: 0, ent: 0, sai: 0 });
         body.push([...(m === "guarda" ? [""] : []), "TOTAL", fmtNum(tot.ini), fmtNum(tot.ent), fmtNum(tot.sai), fmtNum(tot.ini + tot.ent - tot.sai)]);
         const name = m === "lisos" ? "Lisos" : "Guarda";
@@ -149,6 +172,13 @@ export function StockReportButton({ products, clients, movements, defaultModalit
                 <option value="lisos">Lisos</option><option value="guarda">Guarda</option><option value="ambos">Lisos e Guarda</option>
               </select>
             </div>
+            <div className="space-y-1.5">
+              <Label>Tipo</Label>
+              <select className={sel} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+                <option value="movimento">Saldo e movimentação do período</option><option value="espelho">Espelho do estoque atual</option>
+              </select>
+            </div>
+            {kind === "movimento" && <>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Período</Label>
@@ -168,6 +198,8 @@ export function StockReportButton({ products, clients, movements, defaultModalit
               Incluir a lista de entradas e saídas do período
             </label>
             <p className="text-xs text-muted-foreground">Mostra, por produto, o saldo no início do período, as entradas, as saídas e o saldo no final.</p>
+            </>}
+            {kind === "espelho" && <p className="text-xs text-muted-foreground">Mostra só a posição de agora: clientes com saldo, seus produtos e quantidades, sem movimentações.</p>}
             <FormatButtons busy={busy} run={(f) => void run(f)} />
           </div>
         </DialogContent>

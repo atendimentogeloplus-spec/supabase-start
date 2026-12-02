@@ -1,5 +1,5 @@
 import { StockReportButton, OrdersReportButton } from "@/components/StockReports";
-import { fmtNum } from "@/lib/leadtrack";
+import { fmtNum, fmtQty } from "@/lib/leadtrack";
 import { usePaged } from "@/lib/paginate";
 import { Pager } from "@/components/Pager";
 import { fetchAll } from "@/lib/paginate";
@@ -129,6 +129,8 @@ function Products({ products }: { products: Product[] }) {
   const canEdit = isAdmin || role === "rep_internal" || role === "rep_external" || role === "rep_level2" || role === "stockist";
   const [name, setName] = useState(""); const [sku, setSku] = useState(""); const [unit, setUnit] = useState("un");
   const [editId, setEditId] = useState<string | null>(null);
+  const [pq, setPq] = useState("");
+  const shown = products.filter((p) => matches([p.name, p.sku, p.unit], pq));
   function reset() { setName(""); setSku(""); setUnit("un"); setEditId(null); }
   async function add() {
     if (!name.trim()) return toast.error("Informe o nome.");
@@ -158,13 +160,14 @@ function Products({ products }: { products: Product[] }) {
           {editId && <Button variant="outline" onClick={reset}>Cancelar</Button>}
         </div>
       )}
+      <Input placeholder="Pesquisar produto por nome, código ou unidade…" value={pq} onChange={(e) => setPq(e.target.value)} className="md:max-w-md" />
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left">
             <tr><th className="p-2">Produto</th><th className="p-2">Código</th><th className="p-2">Unidade</th>{canEdit && <th className="p-2" />}</tr>
           </thead>
           <tbody>
-            {products.map((p) => (
+            {shown.map((p) => (
               <tr key={p.id} className="border-t">
                 <td className="p-2">{p.name}</td><td className="p-2">{p.sku ?? "—"}</td><td className="p-2">{p.unit}</td>
                 {canEdit && (
@@ -177,7 +180,7 @@ function Products({ products }: { products: Product[] }) {
                 )}
               </tr>
             ))}
-            {products.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">Nenhum produto.</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">Nenhum produto.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -487,7 +490,7 @@ function ConfirmDialog({ order, clients, movements, products, onClose }: { order
 /* ---------------- Saldos + saída ---------------- */
 function Balances({ products, clients, movements }: Data) {
   const qc = useQueryClient();
-  const [modality, setModality] = useState<"lisos" | "guarda">("lisos");
+  const [modality, setModality] = useState<"lisos" | "guarda">("guarda");
   const [clientId, setClientId] = useState(""); const [productId, setProductId] = useState("");
   const [filterClient, setFilterClient] = useState("");
   const [qty, setQty] = useState(""); const [note, setNote] = useState("");
@@ -533,6 +536,7 @@ function Balances({ products, clients, movements }: Data) {
 
   const pname = (id: string) => products.find((p) => p.id === id)?.name ?? "—";
   const cname = (id: string) => clients.find((c) => c.id === id)?.name ?? "—";
+  const punit = (id: string) => products.find((p) => p.id === id)?.unit ?? "";
   const view = rows.filter((r) => r.mod === modality);
   const isG = modality === "guarda";
   return (
@@ -588,8 +592,8 @@ function Balances({ products, clients, movements }: Data) {
       {isG && (
         <SearchSelect className="max-w-xs" value={filterClient} onChange={setFilterClient} placeholder="Todos os clientes" options={clients.filter((c) => view.some((r) => r.cid === c.id)).map((c) => ({ value: c.id, label: c.name }))} />
       )}
-      {isG ? <Table head={["Cliente", "Produto", "Saldo"]} rows={view.filter((r) => !filterClient || r.cid === filterClient).map((r) => [cname(r.cid), pname(r.pid), fmtNum(r.v)])} />
-        : <Table head={["Produto", "Saldo"]} rows={view.map((r) => [pname(r.pid), fmtNum(r.v)])} />}
+      {isG ? <Table head={["Cliente", "Produto", "Saldo"]} rows={view.filter((r) => !filterClient || r.cid === filterClient).map((r) => [cname(r.cid), pname(r.pid), fmtQty(r.v, punit(r.pid))])} />
+        : <Table head={["Produto", "Saldo"]} rows={view.map((r) => [pname(r.pid), fmtQty(r.v, punit(r.pid))])} />}
     </div>
   );
 }
@@ -675,7 +679,9 @@ function MovementList({ products, clients, movements }: Data) {
   const pname = (id: string) => products.find((p) => p.id === id)?.name ?? "—";
   const cname = (id: string | null) => clients.find((c) => c.id === id)?.name ?? "—";
   const [mod, setMod] = useState<"lisos" | "guarda">("lisos");
-  const list = movements.filter((m) => m.modality === mod);
+  const [mq, setMq] = useState("");
+  const punit = (id: string) => products.find((p) => p.id === id)?.unit ?? "";
+  const list = movements.filter((m) => m.modality === mod && matches([pname(m.product_id), mod === "guarda" ? cname(m.client_id) : "", m.note, m.kind === "entrada" ? "Entrada" : "Saída", new Date(m.created_at).toLocaleString("pt-BR")], mq));
   const undo = async (m: Movement) => {
     if (!confirm("Desfazer esta saída? A quantidade volta para o estoque.")) return;
     const { error } = await supabase.rpc("undo_stock_exit", { _movement_id: m.id });
@@ -690,10 +696,13 @@ function MovementList({ products, clients, movements }: Data) {
     if (!isAdmin && Date.now() - new Date(m.created_at).getTime() > 48 * 3600 * 1000) return "";
     return <Button size="sm" variant="outline" onClick={() => void undo(m)}>Desfazer saída</Button>;
   };
-  const base = (m: Movement) => [new Date(m.created_at).toLocaleString("pt-BR"), m.kind === "entrada" ? "Entrada" : "Saída", pname(m.product_id), fmtNum(m.quantity)];
+  const base = (m: Movement) => [new Date(m.created_at).toLocaleString("pt-BR"), m.kind === "entrada" ? "Entrada" : "Saída", pname(m.product_id), fmtQty(m.quantity, punit(m.product_id))];
   return (
     <div className="space-y-3">
-      <ModPicker value={mod} onChange={setMod} />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <ModPicker value={mod} onChange={setMod} />
+        <Input placeholder="Pesquisar por cliente, produto, observação ou data…" value={mq} onChange={(e) => setMq(e.target.value)} className="md:max-w-md" />
+      </div>
       {mod === "guarda"
         ? <Table head={["Data", "Tipo", "Produto", "Qtd", "Cliente", "Obs.", ""]} rows={list.map((m) => [...base(m), cname(m.client_id), m.note ?? "", action(m)])} />
         : <Table head={["Data", "Tipo", "Produto", "Qtd", "Obs.", ""]} rows={list.map((m) => [...base(m), m.note ?? "", action(m)])} />}
@@ -814,12 +823,12 @@ function StockManagement({ products, clients, movements }: Data) {
       )}
       <section className="space-y-2"><h2 className="font-semibold">Por produto</h2>
         <Table limit={5} head={["Produto", "Quantidade"]}
-          rows={[...byProduct.entries()].map(([p, v]) => [`${pname(p)} ${punit(p) ? `(${punit(p)})` : ""}`, fmtNum(mod === "lisos" ? v.lisos : v.guarda)])} />
+          rows={[...byProduct.entries()].map(([p, v]) => [pname(p), fmtQty(mod === "lisos" ? v.lisos : v.guarda, punit(p))])} />
       </section>
       {mod === "guarda" && (
         <section className="space-y-2"><h2 className="font-semibold">Detalhado por cliente</h2>
           <Table limit={5} head={["Cliente", "Produto", "Saldo"]}
-            rows={rows.map((r) => [cname(r.cid), pname(r.pid), fmtNum(r.v)])} />
+            rows={rows.map((r) => [cname(r.cid), pname(r.pid), fmtQty(r.v, punit(r.pid))])} />
         </section>
       )}
     </div>

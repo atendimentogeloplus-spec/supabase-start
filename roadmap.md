@@ -1,5 +1,6 @@
-# Roadmap (09/11/2026)
-- [x] 1. Painel: motivos de perda mais comuns
-- [x] 2. Carteira Geral: filtro por motivo de perda
-- [x] 3. Previsão de reposição por cliente+produto (histórico real, reavaliação)
-- [x] 4/5. Avisos à vendedora do cliente 35/15/5 dias antes, cancelados se houver novo pedido
+# Roadmap (01/12/2026)
+- [x] 2. Pesquisa em Movimentações
+- [x] 3. Relatório: espelho do estoque atual
+- [x] 4. Pesquisa na aba Produtos
+- [x] 5. Saídas abre em Estoque de Guarda
+- [x] 6. Unidade antes da quantidade nos saldos

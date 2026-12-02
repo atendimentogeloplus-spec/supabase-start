@@ -156,3 +156,9 @@ export function fmtNum(v: number | string | null | undefined): string {
   const n = Number(v);
   return Number.isFinite(n) ? n.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : String(v);
 }
+
+/** Quantidade com a unidade antes (ex.: "Un 10.000", "Cx 250"). */
+export function fmtQty(v: number | string | null | undefined, unit: string | null | undefined): string {
+  const u = (unit ?? "").trim();
+  return u ? `${u.charAt(0).toUpperCase()}${u.slice(1)} ${fmtNum(v)}` : fmtNum(v);
+}
